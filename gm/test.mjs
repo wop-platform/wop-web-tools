@@ -3,7 +3,7 @@
 import { readFileSync, existsSync, readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { smGoldenSelfTest, GOLDEN_SM, SM2_USER_ID, sm2PubFromPriv } from './gmcore.mjs';
+import { smGoldenSelfTest, GOLDEN_SM, SM2_USER_ID, sm2PubFromPriv, b64uOk, bytesFromB64u, b64uFromBytes } from './gmcore.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 let fails = 0;
@@ -24,6 +24,19 @@ if (!/^04[0-9a-f]{128}$/.test(String(GOLDEN_SM.pubHex || ''))) { fails++; consol
 if (!/^[0-9a-f]{64}$/.test(String(GOLDEN_SM.privHex || ''))) { fails++; console.log('FAIL  GM-12a 黄金 privHex 派生非法'); }
 // spec:GM-12b 私钥→公钥曲线推导与黄金向量一致（页面往返自验依赖）
 if (sm2PubFromPriv(GOLDEN_SM.privHex) !== GOLDEN_SM.pubHex) { fails++; console.log('FAIL  GM-12b sm2PubFromPriv 推导与黄金公钥不一致'); }
+// spec:GM-16d 非 canonical base64url 拒绝（AB 与 AA 同解为 [0]，回编码≠原文 → 编码 malleability 封堵）
+{
+  for (const s of ['AB', 'AAB', 'A']) {
+    if (b64uOk(s)) { fails++; console.log('FAIL  GM-16d b64uOk 接受非 canonical: ' + s); }
+    let threw = false;
+    try { bytesFromB64u(s); } catch (e) { threw = true; }
+    if (!threw) { fails++; console.log('FAIL  GM-16d bytesFromB64u 接受非 canonical: ' + s); }
+  }
+  for (const s of ['AA', 'AAA', 'AQ', b64uFromBytes(new Uint8Array([0, 1, 2]))]) {
+    if (!b64uOk(s)) { fails++; console.log('FAIL  GM-16d 拒绝合法 canonical base64url: ' + s); }
+  }
+  if (b64uOk('AA==') || b64uOk('') || b64uOk('a+b/')) { fails++; console.log('FAIL  GM-16d padding/字符集/空串校验失效'); }
+}
 
 // spec:GM-16b 禁词扫描（bundle 与页面产物；拼接书写检查项见 WF_CONTRACT S1/S2）
 const FORBIDDEN = ['fetch(', 'XMLHttpRequest', 'WebSocket', 'navigator.sendBeacon',

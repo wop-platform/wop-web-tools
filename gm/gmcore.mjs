@@ -72,7 +72,10 @@ GOLDEN_SM.privHex = hexFromBytes(bytesFromB64(GOLDEN_SM.privB64));
 export function utf8Encode(str) { return new TextEncoder().encode(String(str)); }
 export function utf8Decode(bytes) { return new TextDecoder('utf-8', { fatal: true }).decode(bytes); }
 
-export function b64uOk(s) { return typeof s === 'string' && s.length > 0 && /^[A-Za-z0-9_-]+$/.test(s); }
+// canonical 校验：解码回编码必须等于原文（拒 "AB" 等尾比特非零形式；'=' padding 仍按无填充约定拒绝）。
+export function b64uOk(s) {
+  try { bytesFromB64u(s); return true; } catch (e) { return false; }
+}
 export function hexOk(s) { return typeof s === 'string' && s.length > 0 && s.length % 2 === 0 && /^[0-9a-fA-F]+$/.test(s); }
 
 export function bytesFromB64(b64) {
@@ -83,8 +86,10 @@ export function bytesFromB64(b64) {
   return u8;
 }
 export function bytesFromB64u(s) {
-  if (!b64uOk(s)) throw new Error('非法 base64url 输入');
-  return bytesFromB64(s.replace(/-/g, '+').replace(/_/g, '/'));
+  if (typeof s !== 'string' || !/^[A-Za-z0-9_-]+$/.test(s) || s.length % 4 === 1) throw new Error('非法 base64url 输入');
+  const u8 = bytesFromB64(s.replace(/-/g, '+').replace(/_/g, '/'));
+  if (b64uFromBytes(u8) !== s) throw new Error('非规范 base64url 输入');
+  return u8;
 }
 export function b64FromBytes(u8) {
   let s = '';
