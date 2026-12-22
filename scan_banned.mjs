@@ -46,6 +46,12 @@ check('SCAN-4', missKeys.length === 0, '使用侧键 ⊆ DICT（使用侧 ' + us
 
 const netWords = ['fet' + 'ch(', 'X' + 'MLHttpRequest', 'Web' + 'Socket', 'Event' + 'Source', 'send' + 'Beacon'];
 const storeWords = ['local' + 'Storage', 'session' + 'Storage', 'indexed' + 'DB', 'document.' + 'cookie'];
+// 计算属性绕过：window['fet'+'ch'] / window['local'+'Storage'] / window[k] 等运行时拼接或变量下标。
+// 只折叠 [...] 内纯字面量拼接，避免把禁词表 ['local' + 'Storage', ...] 自身当成命中。
+const netNames = ['fet' + 'ch', 'X' + 'MLHttpRequest', 'Web' + 'Socket', 'Event' + 'Source', 'send' + 'Beacon'];
+const storeNames = ['local' + 'Storage', 'session' + 'Storage', 'indexed' + 'DB', 'coo' + 'kie'];
+const computedLitRe = /\[\s*(?:'[^']*'|"[^"]*"|`[^`$]*`)(?:\s*\+\s*(?:'[^']*'|"[^"]*"|`[^`$]*`))*\s*\]/g;
+const computedVarRe = /\b(?:window|globalThis|self|document)\s*\[\s*[A-Za-z_$][\w$]*\s*\]/g;
 const tagRe = /<(?:script|link|img|iframe|audio|video|source|object|embed)\b[^>]*>/gi;
 const crossOriginRe = /(?:src|href)\s*=\s*["']?\s*(?:https?:)?\/\//;
 const cssUrlRe = /url\(\s*['"]?\s*(?:https?:)?\/\//gi; // 协议相对 // 与 http(s):// 均跨源；相对同源放行
@@ -55,6 +61,12 @@ for (const f of files) {
   const s = readFileSync(f, 'utf8');
   for (const w of netWords) if (s.includes(w)) hits.net.push(f + ': ' + w);
   for (const w of storeWords) if (s.includes(w)) hits.store.push(f + ': ' + w);
+  for (const m of s.matchAll(computedLitRe)) {
+    const folded = m[0].slice(1, -1).split('+').map(p => p.trim().slice(1, -1)).join('');
+    if (netNames.includes(folded)) hits.net.push(f + ': [' + folded + ']');
+    else if (storeNames.includes(folded)) hits.store.push(f + ': [' + folded + ']');
+  }
+  for (const m of s.matchAll(computedVarRe)) hits.net.push(f + ': ' + m[0].slice(0, 60));
   for (const m of s.matchAll(tagRe)) {
     if (crossOriginRe.test(m[0])) hits.cross.push(f + ': ' + m[0].slice(0, 60));
   }
