@@ -744,6 +744,7 @@ async function verifyResponse() {
     const securityReq = vSign.slice(0, sp);
     const seg = vSign.slice(sp + 1).trim().split('/');
     if (seg.length !== 4) throw new Error(T('main.ver.format4', 'x-wop-sign 应为 <protocolVersion>/<expiredSeconds>/<signedHeaders>/<signature>'));
+    if (!strictB64urlOk(seg[3])) throw new Error(T('main.ver.sig.b64u', 'x-wop-sign 签名段须为无填充规范 base64url'));
     steps.push({ ok: true, text: T('main.ver.step.parse', '签名头解析：套件 {sr}，authString {a}', { sr: securityReq, a: seg[0] + '/' + seg[1] }) });
 
     // step2 重建 canonical 并用平台公钥验签
