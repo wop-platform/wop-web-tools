@@ -121,7 +121,7 @@ function collectRootAliases(src) {
   const names = ROOTS.slice();
   for (let changed = true; changed;) {
     changed = false;
-    const rootsRe = names.map(n => n.replace(/\$/g, '\\$')).join('|');
+    const rootsRe = names.map(n => n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|');
     const re = new RegExp('(?:\\b(?:const|let|var)\\s+([A-Za-z_$][\\w$]*)\\s*=\\s*|(?<![.\\w$])([A-Za-z_$][\\w$]*)\\s*=\\s*)\\(*\\s*(?:' + rootsRe + ')(?![.\\w$\\[])\\s*\\)*', 'g');
     for (const m of src.matchAll(re)) {
       const id = m[1] || m[2];
