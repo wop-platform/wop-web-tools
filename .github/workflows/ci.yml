@@ -37,3 +37,6 @@ jobs:
 
       - name: gm golden vectors
         run: node gm/test.mjs
+
+      - name: page verifier canonical signature
+        run: node page_verify.test.mjs
